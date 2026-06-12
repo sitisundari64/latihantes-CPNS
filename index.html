@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head><script src="/_sdk/telemetry_sdk.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulasi CAT BKN</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+* { font-family: 'Source Sans 3', sans-serif; }
+.bkn-blue { background: #1a3a5c; }
+.bkn-header { background: linear-gradient(135deg, #1a3a5c 0%, #2d5a8e 100%); }
+.nav-btn { transition: all 0.15s; }
+.nav-btn:hover { transform: scale(1.05); }
+.nav-btn.answered { background: #22c55e; color: white; }
+.nav-btn.flagged { background: #f59e0b; color: white; }
+.nav-btn.current { border: 3px solid #1a3a5c; }
+.option-card { transition: all 0.15s; cursor: pointer; }
+.option-card:hover { background: #e8f0fe; }
+.option-card.selected { background: #dbeafe; border-color: #2563eb; }
+.timer-warning { animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+</style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full bg-gray-100 overflow-auto">
+  <div id="app" class="h-full w-full">
+   <!-- REGISTRATION SCREEN -->
+   <div id="screen-register" class="h-full flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-8">
+     <div class="text-center mb-8">
+      <div class="w-20 h-20 mx-auto mb-4 bkn-blue rounded-full flex items-center justify-center">
+       <svg width="40" height="40" viewbox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />
+       </svg>
+      </div>
+      <h1 class="text-2xl font-bold text-gray-800" id="main-title">Simulasi CAT BKN 2024</h1>
+      <p class="text-gray-500 mt-2">Computer Assisted Test - Seleksi Kompetensi Dasar</p>
+     </div>
+     <div class="space-y-4">
+      <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-800">
+       <p class="font-semibold mb-1">📋 Informasi Ujian:</p>
+       <ul class="space-y-1 ml-4 list-disc">
+        <li>TWK: 30 soal (Passing Grade: 65)</li>
+        <li>TIU: 35 soal (Passing Grade: 80)</li>
+        <li>TKP: 45 soal (Passing Grade: 166)</li>
+        <li>Waktu: 100 menit</li>
+       </ul>
+      </div>
+      <div>
+       <label for="nama-input" class="block text-sm font-semibold text-gray-700 mb-1">Nama Lengkap</label> <input type="text" id="nama-input" placeholder="Masukkan nama lengkap Anda" class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+      </div><button onclick="startExam()" class="w-full bkn-blue text-white font-bold py-3 rounded-lg hover:opacity-90 transition">MULAI UJIAN</button>
+     </div>
+    </div>
+   </div><!-- EXAM SCREEN -->
+   <div id="screen-exam" class="h-full flex flex-col hidden">
+    <!-- Header -->
+    <div class="bkn-header text-white px-4 py-3 flex items-center justify-between flex-shrink-0">
+     <div class="flex items-center gap-3">
+      <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-xs font-bold">
+       CAT
+      </div>
+      <div>
+       <p class="text-sm font-semibold" id="exam-name"></p>
+       <p class="text-xs opacity-80">Seleksi Kompetensi Dasar</p>
+      </div>
+     </div>
+     <div id="timer" class="bg-white/20 px-4 py-2 rounded-lg font-mono text-lg font-bold">
+      100:00
+     </div>
+    </div><!-- Body -->
+    <div class="flex flex-1 overflow-hidden">
+     <!-- Question Area -->
+     <div class="flex-1 overflow-y-auto p-6">
+      <div class="max-w-3xl mx-auto">
+       <div class="flex items-center gap-2 mb-4">
+        <span id="q-category" class="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-semibold rounded-full"></span> <span id="q-number" class="text-sm text-gray-500"></span>
+       </div>
+       <div id="q-text" class="text-lg text-gray-800 mb-6 leading-relaxed font-medium"></div>
+       <div id="q-options" class="space-y-3"></div>
+       <div class="flex items-center justify-between mt-8 pt-4 border-t">
+        <button onclick="prevQuestion()" class="flex items-center gap-2 px-4 py-2 border rounded-lg hover:bg-gray-50"><i data-lucide="chevron-left" class="w-4 h-4"></i> Sebelumnya</button> <button onclick="toggleFlag()" id="btn-flag" class="flex items-center gap-2 px-4 py-2 border border-amber-400 text-amber-600 rounded-lg hover:bg-amber-50"><i data-lucide="flag" class="w-4 h-4"></i> Ragu-ragu</button> <button onclick="nextQuestion()" class="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Selanjutnya <i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+       </div>
+      </div>
+     </div><!-- Navigation Panel -->
+     <div class="w-64 bg-white border-l overflow-y-auto p-4 hidden md:block flex-shrink-0">
+      <h3 class="font-bold text-sm text-gray-600 mb-3">NAVIGASI SOAL</h3>
+      <div id="nav-twk" class="mb-4">
+       <p class="text-xs font-semibold text-gray-500 mb-2">TWK (1-30)</p>
+       <div class="grid grid-cols-5 gap-1" id="nav-grid-twk"></div>
+      </div>
+      <div id="nav-tiu" class="mb-4">
+       <p class="text-xs font-semibold text-gray-500 mb-2">TIU (31-65)</p>
+       <div class="grid grid-cols-5 gap-1" id="nav-grid-tiu"></div>
+      </div>
+      <div id="nav-tkp">
+       <p class="text-xs font-semibold text-gray-500 mb-2">TKP (66-110)</p>
+       <div class="grid grid-cols-5 gap-1" id="nav-grid-tkp"></div>
+      </div><button onclick="finishExam()" class="w-full mt-4 bg-red-600 text-white py-2 rounded-lg text-sm font-bold hover:bg-red-700">SELESAI UJIAN</button>
+     </div>
+    </div>
+   </div><!-- FINISH CONFIRMATION -->
+   <div id="screen-confirm" class="h-full flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-8 text-center">
+     <div class="w-16 h-16 mx-auto mb-4 bg-amber-100 rounded-full flex items-center justify-center"><i data-lucide="alert-triangle" class="w-8 h-8 text-amber-600"></i>
+     </div>
+     <h2 class="text-xl font-bold mb-2">Selesaikan Ujian?</h2>
+     <p class="text-gray-600 mb-2" id="confirm-info"></p>
+     <p class="text-sm text-gray-500 mb-6">Setelah dikumpulkan, jawaban tidak dapat diubah.</p>
+     <div class="flex gap-3">
+      <button onclick="cancelFinish()" class="flex-1 border border-gray-300 py-2 rounded-lg font-semibold hover:bg-gray-50">Kembali</button> <button onclick="submitExamConfirmed()" class="flex-1 bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700">Kumpulkan</button>
+     </div>
+    </div>
+   </div><!-- RESULT SCREEN -->
+   <div id="screen-result" class="h-full overflow-y-auto p-4 hidden">
+    <div class="max-w-2xl mx-auto py-8">
+     <div class="bg-white rounded-xl shadow-xl p-8 mb-6">
+      <div class="text-center mb-6">
+       <div id="result-icon" class="w-20 h-20 mx-auto mb-4 rounded-full flex items-center justify-center"></div>
+       <h2 class="text-2xl font-bold" id="result-title"></h2>
+       <p class="text-gray-500" id="result-name"></p>
+      </div>
+      <div class="grid grid-cols-3 gap-4 mb-6">
+       <div class="text-center p-4 bg-blue-50 rounded-lg">
+        <p class="text-xs text-gray-500">TWK</p>
+        <p class="text-2xl font-bold text-blue-700" id="score-twk">0</p>
+        <p class="text-xs text-gray-400">PG: 65</p>
+       </div>
+       <div class="text-center p-4 bg-green-50 rounded-lg">
+        <p class="text-xs text-gray-500">TIU</p>
+        <p class="text-2xl font-bold text-green-700" id="score-tiu">0</p>
+        <p class="text-xs text-gray-400">PG: 80</p>
+       </div>
+       <div class="text-center p-4 bg-purple-50 rounded-lg">
+        <p class="text-xs text-gray-500">TKP</p>
+        <p class="text-2xl font-bold text-purple-700" id="score-tkp">0</p>
+        <p class="text-xs text-gray-400">PG: 166</p>
+       </div>
+      </div>
+      <div class="text-center p-4 bg-gray-50 rounded-lg">
+       <p class="text-sm text-gray-500">Skor Total</p>
+       <p class="text-3xl font-bold" id="score-total">0</p>
+      </div>
+     </div><button onclick="showReview()" class="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 mb-4">📖 LIHAT PEMBAHASAN</button> <button onclick="location.reload()" class="w-full border border-gray-300 py-3 rounded-lg font-semibold hover:bg-gray-50">Ulangi Ujian</button>
+    </div>
+   </div><!-- REVIEW SCREEN -->
+   <div id="screen-review" class="h-full overflow-y-auto p-4 hidden">
+    <div class="max-w-3xl mx-auto py-8">
+     <div class="flex items-center justify-between mb-6">
+      <h2 class="text-xl font-bold">Pembahasan Soal</h2><button onclick="backToResult()" class="px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">← Kembali</button>
+     </div>
+     <div id="review-container" class="space-y-6"></div>
+    </div>
+   </div>
+  </div>
+  <script>
+// === CONFIG & SDK ===
+const defaultConfig = {
+  app_title: 'Simulasi CAT BKN 2024',
+  background_color: '#f3f4f6',
+  surface_color: '#ffffff',
+  text_color: '#1f2937',
+  primary_color: '#1a3a5c',
+  accent_color: '#2563eb'
+};
+
+window.elementSdk.init({
+  defaultConfig,
+  onConfigChange: async (config) => {
+    const t = config.app_title || defaultConfig.app_title;
+    document.getElementById('main-title').textContent = t;
+    document.body.style.background = config.background_color || defaultConfig.background_color;
+  },
+  mapToCapabilities: (config) => ({
+    recolorables: [
+      { get: () => config.background_color || defaultConfig.background_color, set: v => { config.background_color = v; window.elementSdk.setConfig({background_color:v}); }},
+      { get: () => config.surface_color || defaultConfig.surface_color, set: v => { config.surface_color = v; window.elementSdk.setConfig({surface_color:v}); }},
+      { get: () => config.text_color || defaultConfig.text_color, set: v => { config.text_color = v; window.elementSdk.setConfig({text_color:v}); }},
+      { get: () => config.primary_color || defaultConfig.primary_color, set: v => { config.primary_color = v; window.elementSdk.setConfig({primary_color:v}); }},
+      { get: () => config.accent_color || defaultConfig.accent_color, set: v => { config.accent_color = v; window.elementSdk.setConfig({accent_color:v}); }}
+    ],
+    borderables: [],
+    fontEditable: { get: () => config.font_family || 'Source Sans 3', set: v => { config.font_family = v; window.elementSdk.setConfig({font_family:v}); }},
+    fontSizeable: { get: () => config.font_size || 16, set: v => { config.font_size = v; window.elementSdk.setConfig({font_size:v}); }}
+  }),
+  mapToEditPanelValues: (config) => new Map([['app_title', config.app_title || defaultConfig.app_title]])
+});
+
+let dataRecords = [];
+window.dataSdk.init({ onDataChanged(data) { dataRecords = data; } });
+
+// === QUESTIONS DATABASE ===
+function generateQuestions() {
+  const questions = [];
+  
+  // TWK - 30 soal
+  const twkQuestions = [
+    {q:"Pancasila sebagai dasar negara disahkan pada tanggal?", opts:["1 Juni 1945","18 Agustus 1945","17 Agustus 1945","22 Juni 1945"], ans:1, explanation:"Pancasila disahkan bersamaan dengan UUD 1945 oleh PPKI pada 18 Agustus 1945."},
+    {q:"Sila ke-4 Pancasila mengandung nilai?", opts:["Keadilan sosial","Musyawarah dan demokrasi","Persatuan","Ketuhanan"], ans:1, explanation:"Sila ke-4 'Kerakyatan yang dipimpin oleh hikmat kebijaksanaan dalam permusyawaratan/perwakilan' mengandung nilai musyawarah dan demokrasi."},
+    {q:"Pasal berapa UUD 1945 yang mengatur tentang hak asasi manusia?", opts:["Pasal 26","Pasal 28","Pasal 30","Pasal 33"], ans:1, explanation:"Pasal 28 beserta pasal 28A-28J UUD 1945 mengatur tentang Hak Asasi Manusia."},
+    {q:"Bhinneka Tunggal Ika berasal dari kitab?", opts:["Negarakertagama","Sutasoma","Pararaton","Arjunawiwaha"], ans:1, explanation:"Bhinneka Tunggal Ika berasal dari Kitab Sutasoma karya Mpu Tantular."},
+    {q:"NKRI merupakan bentuk negara yang diatur dalam pasal?", opts:["Pasal 1 ayat 1","Pasal 1 ayat 2","Pasal 1 ayat 3","Pasal 2 ayat 1"], ans:0, explanation:"Pasal 1 ayat 1 UUD 1945: 'Negara Indonesia ialah Negara Kesatuan yang berbentuk Republik.'"},
+    {q:"Lembaga negara yang berwenang menguji UU terhadap UUD adalah?", opts:["MA","MK","DPR","MPR"], ans:1, explanation:"Mahkamah Konstitusi berwenang menguji Undang-Undang terhadap UUD 1945 (judicial review)."},
+    {q:"Sistem pemerintahan Indonesia menurut UUD 1945 adalah?", opts:["Parlementer","Presidensial","Semi-presidensial","Federal"], ans:1, explanation:"Indonesia menganut sistem presidensial dimana presiden sebagai kepala negara dan kepala pemerintahan."},
+    {q:"Wawasan Nusantara merupakan wawasan nasional Indonesia yang berlandaskan?", opts:["Pancasila dan UUD 1945","UU No.3/2002","Tap MPR","Perpres"], ans:0, explanation:"Wawasan Nusantara berlandaskan Pancasila sebagai ideologi dan UUD 1945 sebagai konstitusi negara."},
+    {q:"Bela negara diatur dalam UUD 1945 pasal?", opts:["Pasal 27 ayat 3","Pasal 28 ayat 1","Pasal 30 ayat 1","Pasal 27 ayat 3 dan 30 ayat 1"], ans:3, explanation:"Bela negara diatur dalam Pasal 27 ayat 3 (hak dan kewajiban) dan Pasal 30 ayat 1 (pertahanan keamanan)."},
+    {q:"Proklamasi kemerdekaan Indonesia dirumuskan di rumah?", opts:["Ir. Soekarno","Laksamana Maeda","Ahmad Soebardjo","Moh. Hatta"], ans:1, explanation:"Naskah Proklamasi dirumuskan di rumah Laksamana Tadashi Maeda di Jalan Imam Bonjol No.1, Jakarta."},
+    {q:"Tujuan nasional Indonesia tercantum dalam?", opts:["Batang tubuh UUD 1945","Pembukaan UUD 1945 alinea 4","Penjelasan UUD 1945","TAP MPR"], ans:1, explanation:"Tujuan nasional tercantum dalam Pembukaan UUD 1945 alinea keempat."},
+    {q:"ASN wajib menjaga netralitas berdasarkan?", opts:["UU No.5/2014","UU No.8/2015","PP No.42/2004","Perpres No.81/2010"], ans:0, explanation:"UU No.5 Tahun 2014 tentang ASN mengatur kewajiban netralitas aparatur sipil negara."},
+    {q:"Kalimat efektif harus memenuhi syarat berikut, KECUALI?", opts:["Kesepadanan","Keparalelan","Kehematan","Keambiguan"], ans:3, explanation:"Kalimat efektif justru harus menghindari keambiguan (bermakna ganda). Syaratnya: sepadan, paralel, hemat, cermat."},
+    {q:"Penulisan kata serapan yang benar adalah?", opts:["Analisa","Analisis","Analis","Analise"], ans:1, explanation:"Penulisan yang baku menurut KBBI adalah 'analisis', bukan 'analisa'."},
+    {q:"Integritas seorang ASN ditunjukkan melalui?", opts:["Menerima gratifikasi kecil","Konsisten antara ucapan dan tindakan","Mengutamakan kepentingan atasan","Menghindari tanggung jawab"], ans:1, explanation:"Integritas berarti konsistensi antara ucapan dan tindakan, serta berpegang pada nilai-nilai kebenaran."},
+    {q:"MPR terdiri atas anggota?", opts:["DPR saja","DPD saja","DPR dan DPD","DPR, DPD, dan utusan golongan"], ans:2, explanation:"Menurut Pasal 2 ayat 1 UUD 1945 (amandemen), MPR terdiri atas anggota DPR dan anggota DPD."},
+    {q:"Otonomi daerah diatur dalam UU Nomor?", opts:["22 Tahun 1999","32 Tahun 2004","23 Tahun 2014","9 Tahun 2015"], ans:2, explanation:"UU No.23 Tahun 2014 tentang Pemerintahan Daerah merupakan regulasi terbaru tentang otonomi daerah."},
+    {q:"Empat pilar kebangsaan Indonesia meliputi, KECUALI?", opts:["Pancasila","UUD 1945","Trias Politica","Bhinneka Tunggal Ika"], ans:2, explanation:"Empat pilar kebangsaan: Pancasila, UUD 1945, NKRI, dan Bhinneka Tunggal Ika. Trias Politica bukan termasuk."},
+    {q:"Presiden memegang kekuasaan pemerintahan menurut pasal?", opts:["Pasal 4 ayat 1","Pasal 5 ayat 1","Pasal 6 ayat 1","Pasal 7"], ans:0, explanation:"Pasal 4 ayat 1: 'Presiden Republik Indonesia memegang kekuasaan pemerintahan menurut Undang-Undang Dasar.'"},
+    {q:"Asas desentralisasi dalam otonomi daerah berarti?", opts:["Pemerintah pusat melimpahkan wewenang ke pejabat daerah","Penyerahan urusan dari pusat ke daerah otonom","Penugasan dari pusat ke daerah","Pemusatan kekuasaan di pusat"], ans:1, explanation:"Desentralisasi adalah penyerahan urusan pemerintahan dari pemerintah pusat kepada daerah otonom."},
+    {q:"UUD 1945 telah diamandemen sebanyak?", opts:["2 kali","3 kali","4 kali","5 kali"], ans:2, explanation:"UUD 1945 telah diamandemen 4 kali: 1999, 2000, 2001, dan 2002."},
+    {q:"Penggunaan huruf kapital yang tepat terdapat pada kalimat?", opts:["Ia berasal dari suku Jawa.","Ia berasal dari Suku jawa.","Ia berasal dari suku jawa.","Ia berasal dari Suku Jawa."], ans:0, explanation:"Nama suku ditulis dengan huruf kapital pada huruf pertama: 'suku Jawa' (suku = kata generik, tidak kapital)."},
+    {q:"Wilayah NKRI meliputi?", opts:["Darat dan laut saja","Darat, laut, dan udara","Darat dan udara saja","Pulau-pulau besar saja"], ans:1, explanation:"Wilayah NKRI meliputi darat, laut, dan udara sebagai satu kesatuan wilayah."},
+    {q:"Makna semboyan Bhinneka Tunggal Ika adalah?", opts:["Bersatu kita teguh","Berbeda-beda tetapi tetap satu","Satu untuk semua","Bersatu dalam keragaman abadi"], ans:1, explanation:"Bhinneka Tunggal Ika bermakna 'Berbeda-beda tetapi tetap satu jua'."},
+    {q:"HAM yang tidak dapat dikurangi dalam keadaan apapun (non-derogable rights) meliputi, KECUALI?", opts:["Hak hidup","Hak tidak disiksa","Hak kebebasan berpendapat","Hak diakui sebagai pribadi di hadapan hukum"], ans:2, explanation:"Non-derogable rights (Pasal 28I): hak hidup, hak tidak disiksa, kemerdekaan pikiran dan hati nurani, hak beragama, hak tidak diperbudak, hak diakui sebagai pribadi di hadapan hukum, hak tidak dituntut atas dasar hukum yang berlaku surut."},
+    {q:"Korupsi, Kolusi, dan Nepotisme diatur dalam?", opts:["UU No.28/1999","UU No.31/1999","UU No.20/2001","UU No.30/2002"], ans:0, explanation:"UU No.28 Tahun 1999 tentang Penyelenggaraan Negara yang Bersih dan Bebas dari KKN."},
+    {q:"Ideologi Pancasila bersifat?", opts:["Tertutup","Terbuka","Dogmatis","Absolut"], ans:1, explanation:"Pancasila bersifat terbuka, artinya dapat berinteraksi dengan perkembangan zaman namun nilai dasarnya tetap."},
+    {q:"Lembaga yang mengawasi penyelenggaraan pelayanan publik adalah?", opts:["KPK","BPK","Ombudsman RI","Bawaslu"], ans:2, explanation:"Ombudsman RI bertugas mengawasi penyelenggaraan pelayanan publik oleh penyelenggara negara."},
+    {q:"Ejaan Bahasa Indonesia yang berlaku saat ini dikenal dengan?", opts:["EYD","EBI","Ejaan Soewandi","Ejaan Van Ophuijsen"], ans:1, explanation:"Ejaan Bahasa Indonesia (EBI) berlaku sejak 2015 menggantikan EYD (Ejaan Yang Disempurnakan)."},
+    {q:"Nilai-nilai dasar ASN meliputi BerAKHLAK, yaitu?", opts:["Berorientasi pelayanan, Akuntabel, Kompeten, Harmonis, Loyal, Adaptif, Kolaboratif","Berani, Aktif, Kreatif, Harmonis, Loyal, Adaptif, Kolaboratif","Berorientasi pelayanan, Aktif, Kompeten, Humanis, Loyal, Adaptif, Kolaboratif","Berani, Akuntabel, Kreatif, Harmonis, Logis, Adaptif, Kolaboratif"], ans:0, explanation:"BerAKHLAK: Berorientasi pelayanan, Akuntabel, Kompeten, Harmonis, Loyal, Adaptif, Kolaboratif."}
+  ];
+
+  // TIU - 35 soal
+  const tiuQuestions = [
+    {q:"HAUS : MINUM = LAPAR : ...", opts:["Nasi","Makan","Perut","Sendok"], ans:1, explanation:"Hubungan sebab-akibat: haus maka minum, lapar maka makan."},
+    {q:"PILOT : PESAWAT = NAHKODA : ...", opts:["Laut","Kapal","Pelabuhan","Jangkar"], ans:1, explanation:"Hubungan pelaku-alat: pilot mengemudikan pesawat, nahkoda mengemudikan kapal."},
+    {q:"Semua mahasiswa wajib membayar UKT. Budi adalah mahasiswa. Kesimpulannya?", opts:["Budi tidak wajib membayar UKT","Budi wajib membayar UKT","Budi mungkin membayar UKT","Tidak dapat disimpulkan"], ans:1, explanation:"Silogisme: Premis mayor (semua mahasiswa bayar UKT) + premis minor (Budi mahasiswa) = Budi wajib bayar UKT."},
+    {q:"Jika semua A adalah B, dan semua B adalah C, maka?", opts:["Semua C adalah A","Semua A adalah C","Sebagian A adalah C","Tidak ada hubungan"], ans:1, explanation:"Hukum silogisme transitif: A⊆B dan B⊆C, maka A⊆C (semua A adalah C)."},
+    {q:"3, 6, 12, 24, 48, ...", opts:["60","72","96","84"], ans:2, explanation:"Deret geometri dengan rasio ×2: 3, 6, 12, 24, 48, 96."},
+    {q:"2, 5, 11, 23, 47, ...", opts:["93","94","95","96"], ans:2, explanation:"Pola: ×2+1. 2×2+1=5, 5×2+1=11, 11×2+1=23, 23×2+1=47, 47×2+1=95."},
+    {q:"Sebuah toko memberikan diskon 20% untuk barang seharga Rp250.000. Berapa yang harus dibayar?", opts:["Rp200.000","Rp225.000","Rp175.000","Rp150.000"], ans:0, explanation:"Diskon 20% dari 250.000 = 50.000. Harga bayar = 250.000 - 50.000 = Rp200.000."},
+    {q:"Jika x + 5 = 12, maka 2x + 3 = ?", opts:["14","17","15","19"], ans:1, explanation:"x = 12-5 = 7. Maka 2(7)+3 = 14+3 = 17."},
+    {q:"DOKTER : PASIEN = GURU : ...", opts:["Sekolah","Buku","Murid","Kelas"], ans:2, explanation:"Hubungan pelaku-objek layanan: dokter melayani pasien, guru melayani murid."},
+    {q:"Antonim dari HETEROGEN adalah?", opts:["Campuran","Homogen","Beragam","Plural"], ans:1, explanation:"Heterogen = beragam/bermacam-macam. Antonimnya adalah homogen = sejenis/seragam."},
+    {q:"1, 1, 2, 3, 5, 8, 13, ...", opts:["18","20","21","26"], ans:2, explanation:"Deret Fibonacci: setiap bilangan merupakan jumlah dua bilangan sebelumnya. 8+13 = 21."},
+    {q:"Usia Ani 3 tahun lebih tua dari Budi. Jika jumlah usia mereka 27, berapa usia Ani?", opts:["12","15","18","14"], ans:1, explanation:"Ani=Budi+3. Ani+Budi=27. (Budi+3)+Budi=27. 2Budi=24. Budi=12, Ani=15."},
+    {q:"Sinonim dari ELABORASI adalah?", opts:["Penyederhanaan","Pengembangan rinci","Pengurangan","Penghapusan"], ans:1, explanation:"Elaborasi berarti pengembangan secara rinci atau penjelasan lebih detail."},
+    {q:"64, 32, 16, 8, ...", opts:["2","4","6","0"], ans:1, explanation:"Deret geometri dengan rasio ÷2: 64, 32, 16, 8, 4."},
+    {q:"Sebuah bak diisi air 2/5 bagian, lalu ditambah 30 liter menjadi 4/5 penuh. Kapasitas bak?", opts:["75 liter","100 liter","60 liter","80 liter"], ans:0, explanation:"Selisih = 4/5 - 2/5 = 2/5. Jadi 2/5 kapasitas = 30 liter. Kapasitas = 30 × 5/2 = 75 liter."},
+    {q:"BUKU : PERPUSTAKAAN = UANG : ...", opts:["ATM","Bank","Dompet","Kasir"], ans:1, explanation:"Hubungan benda-tempat penyimpanan resmi: buku disimpan di perpustakaan, uang disimpan di bank."},
+    {q:"Tidak semua burung bisa terbang. Pinguin adalah burung. Kesimpulan?", opts:["Pinguin bisa terbang","Pinguin tidak bisa terbang","Pinguin mungkin bisa atau tidak bisa terbang","Tidak dapat disimpulkan"], ans:2, explanation:"'Tidak semua' bukan berarti 'tidak ada'. Jadi pinguin mungkin bisa atau tidak bisa terbang (perlu info tambahan)."},
+    {q:"Jika harga 3 buku Rp45.000, berapa harga 7 buku?", opts:["Rp90.000","Rp105.000","Rp115.000","Rp120.000"], ans:1, explanation:"Harga per buku = 45.000/3 = 15.000. Harga 7 buku = 7 × 15.000 = Rp105.000."},
+    {q:"4, 9, 25, 49, 121, ...", opts:["144","169","196","225"], ans:1, explanation:"Deret kuadrat bilangan prima: 2²=4, 3²=9, 5²=25, 7²=49, 11²=121, 13²=169."},
+    {q:"Perbandingan uang Ali dan Beni 3:5. Jika uang Beni Rp200.000, berapa uang Ali?", opts:["Rp100.000","Rp120.000","Rp150.000","Rp80.000"], ans:1, explanation:"Beni=5 bagian=200.000. 1 bagian=40.000. Ali=3 bagian=3×40.000=Rp120.000."},
+    {q:"Sinonim PRAGMATIS adalah?", opts:["Idealis","Praktis","Teoritis","Filosofis"], ans:1, explanation:"Pragmatis berarti bersifat praktis, mengutamakan kegunaan/manfaat nyata."},
+    {q:"Sebuah mobil menempuh 180 km dalam 3 jam. Berapa kecepatan rata-ratanya?", opts:["50 km/jam","60 km/jam","70 km/jam","80 km/jam"], ans:1, explanation:"Kecepatan = Jarak/Waktu = 180/3 = 60 km/jam."},
+    {q:"ENERGI : MATAHARI = OKSIGEN : ...", opts:["Manusia","Pohon","Udara","Paru-paru"], ans:1, explanation:"Hubungan hasil-sumber: energi dihasilkan matahari, oksigen dihasilkan pohon (fotosintesis)."},
+    {q:"100, 81, 64, 49, ...", opts:["25","36","30","42"], ans:1, explanation:"Deret kuadrat menurun: 10²=100, 9²=81, 8²=64, 7²=49, 6²=36."},
+    {q:"Jika A>B, B>C, dan C>D, maka pernyataan yang BENAR?", opts:["D>A","B>D","C>A","D>B"], ans:1, explanation:"Dari A>B>C>D, maka B>D adalah pernyataan yang benar."},
+    {q:"Rata-rata nilai 5 siswa adalah 78. Jika seorang siswa bernilai 90 keluar, rata-rata sisanya?", opts:["75","76","74","72"], ans:0, explanation:"Total = 5×78 = 390. Setelah keluar: 390-90 = 300. Rata-rata = 300/4 = 75."},
+    {q:"KURSI : DUDUK = TEMPAT TIDUR : ...", opts:["Bantal","Kamar","Tidur","Selimut"], ans:2, explanation:"Hubungan alat-fungsi: kursi untuk duduk, tempat tidur untuk tidur."},
+    {q:"Sebuah persegi panjang panjang 12 cm dan lebar 8 cm. Luasnya?", opts:["96 cm²","80 cm²","48 cm²","120 cm²"], ans:0, explanation:"Luas persegi panjang = p × l = 12 × 8 = 96 cm²."},
+    {q:"Antonim ABSTRAK adalah?", opts:["Nyata/Konkret","Halus","Rumit","Sederhana"], ans:0, explanation:"Abstrak = tidak berwujud/tidak nyata. Antonimnya adalah konkret/nyata."},
+    {q:"15% dari 400 adalah?", opts:["45","50","55","60"], ans:3, explanation:"15/100 × 400 = 60."},
+    {q:"TANGAN : CINCIN = LEHER : ...", opts:["Baju","Kalung","Topi","Anting"], ans:1, explanation:"Hubungan tempat-aksesoris: tangan memakai cincin, leher memakai kalung."},
+    {q:"5! (5 faktorial) = ?", opts:["25","60","120","720"], ans:2, explanation:"5! = 5×4×3×2×1 = 120."},
+    {q:"Kereta berangkat pukul 08.15 dan tiba pukul 11.45. Lama perjalanan?", opts:["3 jam 15 menit","3 jam 30 menit","3 jam 45 menit","4 jam"], ans:1, explanation:"11.45 - 08.15 = 3 jam 30 menit."},
+    {q:"Sinonim ANOMALI adalah?", opts:["Normal","Keanehan","Keteraturan","Kebiasaan"], ans:1, explanation:"Anomali berarti penyimpangan/keanehan dari keadaan normal."},
+    {q:"Jika p = 4 dan q = 3, maka p² + 2pq + q² = ?", opts:["25","49","36","64"], ans:1, explanation:"p²+2pq+q² = (p+q)² = (4+3)² = 7² = 49."}
+  ];
+
+  // TKP - 45 soal (skor 1-5 per opsi)
+  const tkpQuestions = [
+    {q:"Anda ditugaskan menangani keluhan masyarakat yang marah dan menggunakan kata-kata kasar. Sikap Anda?", opts:["Membalas dengan nada tegas","Mendengarkan dengan sabar lalu memberikan solusi","Mengabaikan dan menyuruh datang lagi besok","Langsung menyerahkan ke atasan","Meminta security mengamankan"], scores:[2,5,1,3,1], explanation:"Pelayanan publik yang baik mengutamakan kesabaran dan solusi. Mendengarkan keluhan dengan empati lalu memberikan solusi menunjukkan profesionalisme tertinggi."},
+    {q:"Rekan kerja Anda sering terlambat menyelesaikan tugas yang berdampak pada pekerjaan Anda. Yang Anda lakukan?", opts:["Melaporkan ke atasan langsung","Membicarakan baik-baik dan menawarkan bantuan","Mengerjakan bagiannya tanpa memberitahu","Menegurnya di depan rekan lain","Membiarkan saja"], scores:[3,5,2,1,1], explanation:"Jejaring kerja yang baik mengutamakan komunikasi dan kolaborasi. Membicarakan baik-baik dan menawarkan bantuan membangun hubungan kerja positif."},
+    {q:"Anda mendapat tugas di daerah terpencil dengan fasilitas minim. Respons Anda?", opts:["Menolak dengan alasan fasilitas kurang","Menerima sebagai tantangan dan beradaptasi","Menerima tapi mengajukan pindah segera","Meminta kompensasi tambahan dulu","Menerima dengan berat hati"], scores:[1,5,2,3,2], explanation:"Profesionalisme ASN ditunjukkan dengan kesediaan beradaptasi dan melihat tantangan sebagai kesempatan berkembang."},
+    {q:"Saat rapat, ide Anda ditolak oleh mayoritas anggota tim. Sikap Anda?", opts:["Bersikeras mempertahankan ide","Menerima keputusan dan mendukung ide terpilih","Diam dan tidak berkontribusi lagi","Mengkritik ide yang terpilih","Menyampaikan keberatan secara tertulis ke atasan"], scores:[2,5,1,1,3], explanation:"Sikap profesional adalah menerima keputusan bersama dan mendukungnya, meskipun ide kita tidak terpilih."},
+    {q:"Anda mengetahui rekan kerja melakukan pelanggaran etika ringan. Yang Anda lakukan?", opts:["Langsung melaporkan ke media","Mengingatkan secara pribadi terlebih dahulu","Mengabaikan karena bukan urusan Anda","Menyebarkan ke rekan lain","Langsung melaporkan ke atasan tanpa bicara dulu"], scores:[1,5,1,1,3], explanation:"Integritas ditunjukkan dengan mengingatkan secara pribadi terlebih dahulu, memberi kesempatan memperbaiki diri."},
+    {q:"Anda diminta mengerjakan tugas di luar job description. Respons Anda?", opts:["Menolak karena bukan tugas Anda","Menerima dan mengerjakannya dengan baik","Menerima tapi mengeluh ke rekan","Mengerjakan seadanya saja","Meminta tambahan insentif dulu"], scores:[1,5,2,1,3], explanation:"ASN yang adaptif dan berorientasi pelayanan bersedia mengerjakan tugas tambahan dengan baik."},
+    {q:"Ada kebijakan baru yang menurut Anda kurang tepat. Sikap Anda?", opts:["Mengkritik di media sosial","Menjalankan sambil menyampaikan masukan lewat jalur resmi","Menolak menjalankan kebijakan","Menjalankan tanpa peduli hasilnya","Mempengaruhi rekan untuk menolak"], scores:[1,5,1,2,1], explanation:"Loyal namun kritis: menjalankan kebijakan sambil menyampaikan saran perbaikan melalui mekanisme yang tepat."},
+    {q:"Masyarakat meminta layanan di luar jam kerja karena keadaan darurat. Yang Anda lakukan?", opts:["Menolak dan menyuruh datang besok","Membantu semampunya dalam keadaan darurat","Menyuruhnya melapor ke pihak lain","Membantu tapi meminta imbalan","Mengabaikan karena sudah bukan jam kerja"], scores:[1,5,2,1,1], explanation:"Berorientasi pelayanan berarti responsif terhadap kebutuhan masyarakat terutama dalam keadaan darurat."},
+    {q:"Anda mendapat promosi tapi rekan yang lebih senior merasa tidak terima. Sikap Anda?", opts:["Memamerkan pencapaian","Bersikap rendah hati dan tetap menghormati","Menghindar dari rekan tersebut","Meminta atasan menjelaskan ke rekan","Menolak promosi demi harmoni"], scores:[1,5,2,3,1], explanation:"Harmonis: bersikap rendah hati dan tetap menghormati rekan menunjukkan kematangan profesional."},
+    {q:"Anda menemukan kesalahan dalam laporan yang sudah ditandatangani atasan. Yang Anda lakukan?", opts:["Membiarkan saja agar tidak merepotkan","Melaporkan kepada atasan secara pribadi dan sopan","Memperbaiki sendiri tanpa sepengetahuan atasan","Menyebarkan ke rekan kerja","Menunggu sampai ada audit"], scores:[1,5,2,1,2], explanation:"Akuntabel dan berintegritas: melaporkan kesalahan kepada atasan secara sopan menunjukkan tanggung jawab."},
+    {q:"Tim Anda kekurangan anggota saat deadline mendekat. Sikap Anda?", opts:["Mengeluh ke atasan tentang beban kerja","Mengambil inisiatif mengatur pembagian tugas ulang","Mengerjakan semampunya tanpa koordinasi","Menunggu instruksi atasan","Menyalahkan anggota yang tidak ada"], scores:[2,5,2,3,1], explanation:"Kolaboratif: mengambil inisiatif untuk mengatur pembagian tugas menunjukkan kepemimpinan dan kerja sama tim."},
+    {q:"Anda diminta mempelajari teknologi baru untuk pekerjaan. Respons Anda?", opts:["Menolak karena sudah nyaman dengan cara lama","Antusias belajar dan mengikuti pelatihan","Belajar seperlunya saja","Meminta orang lain yang mengerjakan","Belajar tapi mengeluh prosesnya sulit"], scores:[1,5,3,1,2], explanation:"Adaptif dan kompeten: antusias belajar teknologi baru menunjukkan kemauan berkembang."},
+    {q:"Ada warga dari suku berbeda yang kesulitan memahami prosedur layanan. Sikap Anda?", opts:["Menyuruh datang dengan penerjemah","Menjelaskan dengan sabar menggunakan bahasa sederhana","Memberikan brosur dan menyuruh baca sendiri","Melayani seperti biasa tanpa penyesuaian","Meminta rekan yang sesuku melayani"], scores:[2,5,1,2,3], explanation:"Sosial budaya: menjelaskan dengan sabar dan bahasa sederhana menunjukkan kepekaan terhadap keberagaman."},
+    {q:"Anda melihat praktik yang berpotensi radikalisme di lingkungan kerja. Yang Anda lakukan?", opts:["Mengabaikan karena bukan urusan Anda","Melaporkan melalui saluran resmi yang tepat","Mengkonfrontasi langsung pelakunya","Membicarakan dengan rekan-rekan","Mendokumentasikan dan menyebarkan di medsos"], scores:[1,5,2,3,1], explanation:"Anti-radikalisme: melaporkan melalui saluran resmi menunjukkan sikap waspada dan bertanggung jawab."},
+    {q:"Atasan meminta Anda mengerjakan tugas yang bertentangan dengan aturan. Sikap Anda?", opts:["Menolak tegas dan melaporkan","Mengerjakan karena perintah atasan","Menolak dengan sopan dan menjelaskan aturan yang berlaku","Mengerjakan sebagian yang tidak melanggar","Meminta tertulis lalu mengerjakan"], scores:[3,1,5,3,2], explanation:"Integritas: menolak dengan sopan sambil menjelaskan aturan menunjukkan keberanian moral dengan tetap menjaga hubungan."},
+    {q:"Anda memiliki ide inovatif untuk meningkatkan pelayanan. Yang Anda lakukan?", opts:["Menyimpan sendiri karena takut ditolak","Menyusun proposal dan mempresentasikan ke tim","Langsung menerapkan tanpa izin","Membagikan di grup chat kantor","Menunggu diminta pendapat"], scores:[1,5,2,3,2], explanation:"Kompeten dan berorientasi pelayanan: menyusun proposal formal menunjukkan inisiatif yang terstruktur."},
+    {q:"Deadline tugas bertabrakan dengan acara keluarga penting. Keputusan Anda?", opts:["Mengabaikan tugas demi keluarga","Menyelesaikan tugas lebih awal agar bisa hadir di acara keluarga","Meminta rekan mengambil alih tugas","Datang ke acara dan mengerjakan tugas seadanya","Meminta perpanjangan deadline ke atasan"], scores:[1,5,2,1,3], explanation:"Profesionalisme: merencanakan penyelesaian tugas lebih awal menunjukkan manajemen waktu yang baik."},
+    {q:"Masyarakat komplain tentang layanan online yang sulit diakses. Respons Anda?", opts:["Menyalahkan masyarakat yang tidak melek teknologi","Menampung keluhan dan membantu panduan penggunaan","Mengarahkan ke layanan offline saja","Menjelaskan bahwa sistem sudah bagus","Menjanjikan perbaikan tanpa tindakan"], scores:[1,5,3,1,1], explanation:"TIK dan pelayanan publik: menampung keluhan dan memberikan panduan menunjukkan orientasi solusi."},
+    {q:"Anda ditunjuk memimpin tim dengan anggota yang lebih senior. Sikap Anda?", opts:["Memimpin dengan otoriter agar dihormati","Memimpin dengan kolaboratif, menghargai pengalaman senior","Menyerahkan keputusan pada yang senior","Memimpin seperti biasa tanpa perlakuan khusus","Menolak posisi tersebut"], scores:[1,5,2,3,1], explanation:"Kepemimpinan kolaboratif: menghargai pengalaman anggota senior sambil tetap mengarahkan tim."},
+    {q:"Ada informasi hoax yang viral tentang instansi Anda. Yang Anda lakukan?", opts:["Ikut menyebarkan untuk transparansi","Melaporkan ke bagian humas dan tidak ikut menyebarkan","Membuat klarifikasi sendiri di medsos","Mengabaikan karena bukan tugas Anda","Membalas komentar netizen satu per satu"], scores:[1,5,2,2,1], explanation:"Profesionalisme: melaporkan ke humas dan tidak ikut menyebarkan menunjukkan kedisiplinan informasi."},
+    {q:"Rekan kerja mengajak Anda tidak masuk kerja dengan alasan palsu. Respons Anda?", opts:["Ikut karena ingin menjaga hubungan","Menolak dengan tegas dan menasihatinya","Ikut tapi merasa bersalah","Melaporkan ke atasan","Menolak tapi tidak menasihati"], scores:[1,5,1,3,3], explanation:"Integritas dan loyal: menolak tegas dan menasihati rekan menunjukkan keteguhan prinsip sekaligus kepedulian."},
+    {q:"Anda diminta membuat laporan dengan data yang kurang lengkap. Sikap Anda?", opts:["Membuat laporan dengan data seadanya","Berupaya melengkapi data terlebih dahulu sebelum menyusun laporan","Meminta penundaan tanpa usaha mencari data","Menggunakan data estimasi tanpa keterangan","Menyerahkan tugas ke orang lain"], scores:[2,5,2,1,1], explanation:"Akuntabel: berupaya melengkapi data menunjukkan komitmen pada kualitas dan kebenaran informasi."},
+    {q:"Instansi Anda mengadopsi sistem paperless. Beberapa pegawai senior kesulitan. Yang Anda lakukan?", opts:["Membiarkan mereka belajar sendiri","Menawarkan bantuan dan membuat panduan sederhana","Mengerjakan bagian mereka","Mengkritik ketidakmampuan mereka","Menyarankan mereka tetap pakai cara lama"], scores:[1,5,2,1,1], explanation:"Harmonis dan kolaboratif: menawarkan bantuan dan membuat panduan menunjukkan gotong royong."},
+    {q:"Anda mendapat penilaian kinerja yang menurut Anda tidak adil. Sikap Anda?", opts:["Protes keras ke atasan","Meminta klarifikasi dengan baik dan menerima masukan","Menyebarkan ketidakpuasan ke rekan","Menulis surat keberatan ke pimpinan tertinggi","Menerima saja tanpa bertanya"], scores:[2,5,1,3,2], explanation:"Profesional: meminta klarifikasi dengan baik dan menerima masukan sebagai bahan perbaikan diri."},
+    {q:"Ada tamu asing yang berkunjung ke kantor dan tidak ada penerjemah. Yang Anda lakukan?", opts:["Meminta mereka datang lagi besok","Berusaha berkomunikasi dengan kemampuan bahasa yang ada dan bantuan teknologi","Mengabaikan dan meneruskan pekerjaan","Memanggil semua rekan untuk membantu","Meminta mereka menulis dalam bahasa mereka"], scores:[1,5,1,3,2], explanation:"Adaptif dan berorientasi pelayanan: berusaha berkomunikasi dengan segala cara menunjukkan dedikasi melayani."},
+    {q:"Anda diberi tanggung jawab mengelola media sosial instansi. Prinsip yang Anda pegang?", opts:["Membagikan semua informasi agar transparan","Membagikan informasi sesuai pedoman dengan bahasa yang informatif dan sopan","Membuat konten viral tanpa memperhatikan akurasi","Hanya membagikan hal-hal positif","Jarang update karena takut salah"], scores:[2,5,1,2,1], explanation:"TIK dan profesionalisme: mengelola medsos sesuai pedoman dengan bahasa informatif dan sopan."},
+    {q:"Seorang warga difabel kesulitan mengakses layanan di kantor Anda. Tindakan Anda?", opts:["Menyuruh datang dengan pendamping","Membantu langsung dan memastikan aksesibilitas layanan","Melayani seperti biasa tanpa penyesuaian","Mengarahkan ke loket khusus yang jauh","Meminta rekan lain melayani"], scores:[2,5,2,1,3], explanation:"Pelayanan publik inklusif: membantu langsung dan memastikan aksesibilitas menunjukkan kepedulian terhadap kesetaraan."},
+    {q:"Tim Anda berhasil menyelesaikan proyek besar. Sebagai ketua tim, yang Anda lakukan?", opts:["Mengambil sebagian besar kredit sebagai pemimpin","Mengapresiasi kontribusi semua anggota tim secara adil","Membiarkan tanpa apresiasi karena sudah tugas mereka","Hanya memuji anggota yang paling menonjol","Merayakan sendiri tanpa melibatkan tim"], scores:[1,5,1,2,1], explanation:"Harmonis dan kolaboratif: mengapresiasi semua anggota secara adil membangun semangat tim."},
+    {q:"Anda mengetahui ada potensi konflik SARA di lingkungan kantor. Tindakan Anda?", opts:["Mengabaikan karena belum terjadi","Mengambil langkah preventif dengan mediasi dan edukasi keberagaman","Melaporkan ke pihak keamanan saja","Memihak salah satu kelompok","Memindahkan pegawai yang berpotensi konflik"], scores:[1,5,3,1,2], explanation:"Anti-radikalisme dan harmonis: langkah preventif dengan mediasi dan edukasi menunjukkan kebijaksanaan."},
+    {q:"Anda diminta presentasi mendadak menggantikan rekan yang sakit. Respons Anda?", opts:["Menolak karena tidak siap","Menerima dan mempersiapkan sebaik mungkin dalam waktu yang ada","Menerima tapi tidak mempersiapkan","Meminta ditunda ke hari lain","Menerima tapi mengeluh sepanjang hari"], scores:[1,5,1,3,2], explanation:"Adaptif dan profesional: menerima dan mempersiapkan sebaik mungkin menunjukkan kesigapan."},
+    {q:"Budget tim Anda dipotong 30% di tengah proyek. Yang Anda lakukan?", opts:["Menghentikan proyek","Melakukan evaluasi prioritas dan menyesuaikan rencana kerja","Memaksa tetap berjalan seperti rencana awal","Mengeluh ke seluruh tim","Meminta tambahan dari instansi lain tanpa koordinasi"], scores:[1,5,2,1,1], explanation:"Kompeten dan adaptif: evaluasi prioritas dan penyesuaian rencana menunjukkan kemampuan problem-solving."},
+    {q:"Ada pegawai baru yang kesulitan beradaptasi. Sebagai senior, Anda?", opts:["Membiarkan belajar sendiri","Membimbing dan membantu proses adaptasinya","Menyuruh bertanya ke HRD saja","Menguji dengan tugas-tugas sulit","Mengkritik kinerjanya di depan tim"], scores:[1,5,2,1,1], explanation:"Harmonis dan kolaboratif: membimbing pegawai baru menunjukkan jiwa mentoring dan kepedulian."},
+    {q:"Sistem IT kantor mengalami gangguan saat pelayanan ramai. Tindakan Anda?", opts:["Menunggu sampai IT memperbaiki tanpa melakukan apapun","Melakukan pelayanan manual sambil berkoordinasi dengan tim IT","Menutup loket pelayanan","Menyalahkan tim IT di depan masyarakat","Menyuruh masyarakat datang besok saja"], scores:[1,5,1,1,1], explanation:"Berorientasi pelayanan dan adaptif: pelayanan manual sambil koordinasi menunjukkan solusi kreatif."},
+    {q:"Anda ditawari posisi di kota besar dengan gaji lebih tinggi, tapi sedang menjalani ikatan dinas. Keputusan Anda?", opts:["Langsung pindah demi karir","Menyelesaikan ikatan dinas terlebih dahulu","Mencari celah hukum untuk keluar","Negosiasi pembatalan ikatan dinas","Menerima tapi minta penundaan"], scores:[1,5,1,2,3], explanation:"Loyal dan berintegritas: menyelesaikan ikatan dinas menunjukkan komitmen dan tanggung jawab."},
+    {q:"Seorang atasan dari divisi lain meminta data rahasia instansi. Tindakan Anda?", opts:["Memberikan karena dia atasan","Menolak dengan sopan dan mengarahkan ke prosedur resmi","Memberikan sebagian saja","Mengabaikan permintaan","Memberikan tapi minta jaminan kerahasiaan"], scores:[1,5,2,2,2], explanation:"Akuntabel: menolak sopan dan mengarahkan ke prosedur resmi menunjukkan ketaatan pada aturan."},
+    {q:"Anda menemukan cara kerja yang lebih efisien tapi berbeda dari SOP. Yang Anda lakukan?", opts:["Langsung menerapkan tanpa izin","Mengusulkan perubahan SOP melalui mekanisme yang berlaku","Menyimpan untuk diri sendiri","Menerapkan diam-diam","Mengkritik SOP lama di forum"], scores:[2,5,1,2,1], explanation:"Kompeten dan akuntabel: mengusulkan perubahan melalui mekanisme resmi menunjukkan inisiatif yang terstruktur."},
+    {q:"Anda dipindah ke divisi yang sama sekali berbeda dari keahlian Anda. Sikap Anda?", opts:["Mengajukan keberatan formal","Menerima dengan antusias dan siap belajar hal baru","Menerima tapi bekerja seadanya","Meminta rekomendasi pindah dari rekan","Menerima sambil mencari posisi lain"], scores:[2,5,1,2,2], explanation:"Adaptif dan loyal: menerima dengan antusias dan siap belajar menunjukkan fleksibilitas karir."},
+    {q:"Ada program CSR yang membutuhkan relawan dari kantor. Respons Anda?", opts:["Menolak karena bukan kewajiban","Mendaftar sebagai relawan dengan sukarela","Ikut hanya jika diwajibkan","Mendaftar tapi tidak datang","Menyuruh rekan lain yang ikut"], scores:[1,5,2,1,1], explanation:"Sosial budaya: menjadi relawan sukarela menunjukkan kepedulian sosial dan kontribusi pada masyarakat."},
+    {q:"Laporan Anda dikritik keras oleh atasan di depan banyak orang. Respons Anda?", opts:["Membalas kritik di tempat","Menerima dengan profesional dan memperbaiki sesuai masukan","Diam tapi menyimpan dendam","Mengadu ke atasan yang lebih tinggi","Mengundurkan diri dari tugas tersebut"], scores:[1,5,1,2,1], explanation:"Profesionalisme: menerima kritik secara profesional dan memperbaiki menunjukkan kematangan emosional."},
+    {q:"Anda diminta menjadi mentor untuk program magang mahasiswa. Sikap Anda?", opts:["Menolak karena sibuk","Menerima dengan senang hati dan menyiapkan program bimbingan","Menerima tapi tidak membimbing secara aktif","Menyerahkan ke rekan yang lebih junior","Menerima demi nilai kinerja saja"], scores:[1,5,2,1,2], explanation:"Kompeten dan harmonis: menerima dengan senang hati dan menyiapkan program menunjukkan dedikasi berbagi ilmu."},
+    {q:"Instansi Anda sedang mengalami krisis kepercayaan publik. Sebagai pegawai, Anda?", opts:["Ikut mengkritik di media sosial","Tetap bekerja profesional dan menjaga citra instansi","Mencari kerja di tempat lain","Menyalahkan pimpinan","Acuh tak acuh karena bukan tanggung jawab Anda"], scores:[1,5,1,1,1], explanation:"Loyal: tetap bekerja profesional dan menjaga citra instansi menunjukkan loyalitas dan dedikasi."},
+    {q:"Ada pelatihan di luar kota selama seminggu yang relevan dengan tugas Anda. Sikap Anda?", opts:["Menolak karena malas keluar kota","Mendaftar dengan antusias untuk pengembangan kompetensi","Ikut hanya jika dibayar penuh","Meminta rekan lain yang pergi","Ikut tapi tidak serius mengikuti"], scores:[1,5,2,2,1], explanation:"Kompeten: antusias mengikuti pelatihan menunjukkan komitmen pada pengembangan diri."},
+    {q:"Anda melihat rekan memasukkan data yang tidak akurat ke dalam sistem. Tindakan Anda?", opts:["Membiarkan karena bukan tanggung jawab Anda","Mengingatkan dengan baik dan membantu koreksi","Melaporkan langsung ke atasan tanpa bicara","Memperbaiki sendiri tanpa memberitahu","Mengkritik di grup chat kantor"], scores:[1,5,3,2,1], explanation:"Akuntabel dan harmonis: mengingatkan dengan baik dan membantu menunjukkan kerja sama yang bertanggung jawab."},
+    {q:"Anda mendapat tugas yang sama berulang-ulang dan merasa bosan. Sikap Anda?", opts:["Mengeluh ke atasan minta tugas baru","Mencari cara kreatif untuk meningkatkan efisiensi tugas tersebut","Mengerjakan asal-asalan","Delegasi ke bawahan tanpa pengawasan","Meminta mutasi ke divisi lain"], scores:[2,5,1,1,3], explanation:"Kompeten dan adaptif: mencari cara kreatif menunjukkan inovasi bahkan dalam tugas rutin."}
+  ];
+
+  twkQuestions.forEach((q,i) => questions.push({...q, category:'TWK', num:i+1, type:'twk'}));
+  tiuQuestions.forEach((q,i) => questions.push({...q, category:'TIU', num:i+31, type:'tiu'}));
+  tkpQuestions.forEach((q,i) => questions.push({...q, category:'TKP', num:i+66, type:'tkp'}));
+  
+  return questions;
+}
+
+// === STATE ===
+let questions = [];
+let answers = new Array(110).fill(-1);
+let flags = new Array(110).fill(false);
+let currentQ = 0;
+let timerInterval = null;
+let timeLeft = 100 * 60; // 100 minutes in seconds
+let userName = '';
+let examStartTime = null;
+
+// === FUNCTIONS ===
+function showScreen(id) {
+  ['screen-register','screen-exam','screen-confirm','screen-result','screen-review'].forEach(s => {
+    document.getElementById(s).classList.toggle('hidden', s !== id);
+  });
+}
+
+function startExam() {
+  userName = document.getElementById('nama-input').value.trim();
+  if (!userName) {
+    document.getElementById('nama-input').style.borderColor = '#ef4444';
+    document.getElementById('nama-input').placeholder = '⚠️ Nama wajib diisi!';
+    return;
+  }
+  questions = generateQuestions();
+  examStartTime = Date.now();
+  document.getElementById('exam-name').textContent = userName;
+  showScreen('screen-exam');
+  buildNavGrid();
+  renderQuestion();
+  startTimer();
+  lucide.createIcons();
+}
+
+function buildNavGrid() {
+  ['twk','tiu','tkp'].forEach(type => {
+    const grid = document.getElementById('nav-grid-'+type);
+    grid.innerHTML = '';
+    const start = type==='twk'?0:type==='tiu'?30:65;
+    const end = type==='twk'?30:type==='tiu'?65:110;
+    for(let i=start;i<end;i++){
+      const btn = document.createElement('button');
+      btn.className = 'nav-btn w-8 h-8 text-xs rounded border border-gray-300 bg-white font-semibold';
+      btn.textContent = i+1;
+      btn.onclick = () => goTo(i);
+      btn.id = 'nav-'+i;
+      grid.appendChild(btn);
+    }
+  });
+}
+
+function updateNav() {
+  for(let i=0;i<110;i++){
+    const btn = document.getElementById('nav-'+i);
+    if(!btn) continue;
+    btn.className = 'nav-btn w-8 h-8 text-xs rounded border font-semibold ';
+    if(i===currentQ) btn.className += 'current border-blue-800 bg-blue-50';
+    else if(flags[i]) btn.className += 'flagged';
+    else if(answers[i]>=0) btn.className += 'answered';
+    else btn.className += 'border-gray-300 bg-white';
+  }
+}
+
+function renderQuestion() {
+  const q = questions[currentQ];
+  document.getElementById('q-category').textContent = q.category;
+  document.getElementById('q-number').textContent = `Soal ${q.num} dari 110`;
+  document.getElementById('q-text').textContent = q.q;
+  
+  const optsDiv = document.getElementById('q-options');
+  optsDiv.innerHTML = '';
+  const labels = ['A','B','C','D','E'];
+  q.opts.forEach((opt, idx) => {
+    const div = document.createElement('div');
+    div.className = `option-card border-2 rounded-lg p-4 flex items-center gap-3 ${answers[currentQ]===idx?'selected border-blue-500':'border-gray-200'}`;
+    div.innerHTML = `<span class="w-8 h-8 rounded-full ${answers[currentQ]===idx?'bg-blue-600 text-white':'bg-gray-100 text-gray-700'} flex items-center justify-center font-bold text-sm flex-shrink-0">${labels[idx]}</span><span class="text-gray-700">${opt}</span>`;
+    div.onclick = () => selectAnswer(idx);
+    optsDiv.appendChild(div);
+  });
+  
+  const flagBtn = document.getElementById('btn-flag');
+  flagBtn.className = flags[currentQ] ? 'flex items-center gap-2 px-4 py-2 bg-amber-500 text-white rounded-lg' : 'flex items-center gap-2 px-4 py-2 border border-amber-400 text-amber-600 rounded-lg hover:bg-amber-50';
+  updateNav();
+  lucide.createIcons();
+}
+
+function selectAnswer(idx) { answers[currentQ] = idx; renderQuestion(); }
+function goTo(idx) { currentQ = idx; renderQuestion(); }
+function prevQuestion() { if(currentQ>0){currentQ--;renderQuestion();} }
+function nextQuestion() { if(currentQ<109){currentQ++;renderQuestion();} }
+function toggleFlag() { flags[currentQ]=!flags[currentQ]; renderQuestion(); }
+
+function startTimer() {
+  const timerEl = document.getElementById('timer');
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    if(timeLeft<=0){ clearInterval(timerInterval); submitExam(); return; }
+    const m = Math.floor(timeLeft/60);
+    const s = timeLeft%60;
+    timerEl.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    timerEl.className = timeLeft<300?'bg-red-500/80 px-4 py-2 rounded-lg font-mono text-lg font-bold timer-warning':'bg-white/20 px-4 py-2 rounded-lg font-mono text-lg font-bold';
+  }, 1000);
+}
+
+function finishExam() {
+  const unanswered = answers.filter(a=>a<0).length;
+  document.getElementById('confirm-info').textContent = unanswered>0 ? `⚠️ Masih ada ${unanswered} soal yang belum dijawab.` : '✅ Semua soal telah dijawab.';
+  showScreen('screen-confirm');
+  lucide.createIcons();
+}
+
+function cancelFinish() { showScreen('screen-exam'); }
+
+async function submitExamConfirmed() {
+  clearInterval(timerInterval);
+  const scores = calculateScore();
+  const passed = scores.twk>=65 && scores.tiu>=80 && scores.tkp>=166;
+  const duration = Math.round((Date.now()-examStartTime)/60000);
+  
+  // Show result
+  document.getElementById('score-twk').textContent = scores.twk;
+  document.getElementById('score-tiu').textContent = scores.tiu;
+  document.getElementById('score-tkp').textContent = scores.tkp;
+  document.getElementById('score-total').textContent = scores.total;
+  document.getElementById('result-name').textContent = userName;
+  
+  const icon = document.getElementById('result-icon');
+  const title = document.getElementById('result-title');
+  if(passed){
+    icon.className = 'w-20 h-20 mx-auto mb-4 rounded-full flex items-center justify-center bg-green-100';
+    icon.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>';
+    title.textContent = '🎉 LULUS!';
+    title.className = 'text-2xl font-bold text-green-600';
+  } else {
+    icon.className = 'w-20 h-20 mx-auto mb-4 rounded-full flex items-center justify-center bg-red-100';
+    icon.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="3"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+    title.textContent = 'TIDAK LULUS';
+    title.className = 'text-2xl font-bold text-red-600';
+  }
+  
+  showScreen('screen-result');
+
+  // Save to Canva Sheet
+  if(dataRecords.length < 999){
+    const result = await window.dataSdk.create({
+      nama: userName,
+      skor_twk: scores.twk,
+      skor_tiu: scores.tiu,
+      skor_tkp: scores.tkp,
+      skor_total: scores.total,
+      status_kelulusan: passed ? 'LULUS' : 'TIDAK LULUS',
+      tanggal: new Date().toISOString(),
+      durasi_menit: duration
+    });
+    if(!result.isOk){
+      console.error('Gagal menyimpan data:', result.error);
+    }
+  }
+}
+
+function calculateScore() {
+  let twk=0, tiu=0, tkp=0;
+  
+  // TWK: benar=5, salah=0
+  for(let i=0;i<30;i++){
+    if(answers[i]===questions[i].ans) twk+=5;
+  }
+  // TIU: benar=5, salah=0
+  for(let i=30;i<65;i++){
+    if(answers[i]===questions[i].ans) tiu+=5;
+  }
+  // TKP: skor 1-5 per soal
+  for(let i=65;i<110;i++){
+    if(answers[i]>=0) tkp += questions[i].scores[answers[i]];
+  }
+  
+  return {twk, tiu, tkp, total: twk+tiu+tkp};
+}
+
+// submitExam dipanggil otomatis saat waktu habis
+function submitExam() {
+  submitExamConfirmed();
+}
+
+function showReview() {
+  const container = document.getElementById('review-container');
+  container.innerHTML = '';
+  const labels = ['A','B','C','D','E'];
+  
+  questions.forEach((q, idx) => {
+    const userAns = answers[idx];
+    const isCorrect = q.type==='tkp' ? (userAns>=0 && q.scores[userAns]===5) : userAns===q.ans;
+    
+    const div = document.createElement('div');
+    div.className = 'bg-white rounded-lg p-5 shadow-sm border';
+    
+    let optsHtml = '';
+    q.opts.forEach((opt, oi) => {
+      let cls = 'p-2 rounded flex items-center gap-2 text-sm ';
+      if(q.type==='tkp'){
+        if(q.scores[oi]===5) cls += 'bg-green-50 border border-green-300';
+        else if(oi===userAns && q.scores[oi]!==5) cls += 'bg-red-50 border border-red-300';
+        else cls += 'bg-gray-50';
+      } else {
+        if(oi===q.ans) cls += 'bg-green-50 border border-green-300';
+        else if(oi===userAns && oi!==q.ans) cls += 'bg-red-50 border border-red-300';
+        else cls += 'bg-gray-50';
+      }
+      const marker = oi===userAns ? '👆' : '';
+      optsHtml += `<div class="${cls}"><span class="font-bold w-6">${labels[oi]}.</span>${opt} ${marker}</div>`;
+    });
+    
+    div.innerHTML = `
+      <div class="flex items-start justify-between mb-3">
+        <span class="px-2 py-0.5 ${q.type==='twk'?'bg-blue-100 text-blue-700':q.type==='tiu'?'bg-green-100 text-green-700':'bg-purple-100 text-purple-700'} text-xs font-bold rounded">${q.category} #${q.num}</span>
+        <span class="text-xs ${isCorrect?'text-green-600':'text-red-600'} font-bold">${isCorrect?'✓ Benar':'✗ Salah'}</span>
+      </div>
+      <p class="font-medium text-gray-800 mb-3">${q.q}</p>
+      <div class="space-y-2 mb-3">${optsHtml}</div>
+      <div class="bg-yellow-50 border border-yellow-200 rounded p-3 text-sm text-yellow-900"><strong>Pembahasan:</strong> ${q.explanation}</div>
+    `;
+    container.appendChild(div);
+  });
+  
+  showScreen('screen-review');
+}
+
+function backToResult() { showScreen('screen-result'); }
+
+lucide.createIcons();
+</script>
+  <footer class="mt-auto text-center text-xs text-gray-600 py-3 border-t border-gray-200 bg-gray-50">
+   © 2026 Siti Sundari. All Rights Reserved.
+  </footer>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a0a78a25d7dfa24f',t:'MTc4MTI1MzUxMC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
